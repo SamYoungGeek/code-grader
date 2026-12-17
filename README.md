@@ -1,41 +1,43 @@
-# CodeGrader
+# AI 智行｜CodeGrader 在线编程评测
 
-A web app for running and grading programming lab assignments. Faculty create classrooms and post multi-question assignments; students write code in the browser and get results back automatically.
+面向课堂编程练习的原型。教师建班、发布多题作业并维护测试用例；学生在浏览器内编写代码、提交并查看逐题反馈。
 
-## What it does
+## 评测流程
 
-Student submissions are sent to Judge0, which runs the code in a sandbox and returns output. Each question has a set of test cases (some hidden) that determine whether the submission passes. A Groq-hosted Llama 3.3 model can also generate test cases from a problem description and give a rough code-quality score across a few metrics.
+1. **建班和出题**：为题目配置输入、预期输出，以及公开或隐藏的测试用例。
+2. **提交与执行**：使用 Monaco 在线编辑代码；由 Judge0 隔离执行，通过测试输出判分，记录通过、失败、超时或执行错误。
+3. **AI 辅助**：Groq 模型生成候选测试用例、提供辅助代码质量评分。模型评分不决定测试用例是否通过，也不作为正确性证明。
 
-Faculty can track who has submitted, view per-question results, and see basic completion stats. The editor is Monaco with language support for Python, Java, C++, JavaScript, TypeScript, Go, Rust, and a few others.
+## 技术结构
 
-## Stack
+| 模块 | 实现 |
+| --- | --- |
+| Web | Next.js App Router、React、TypeScript、Monaco |
+| 身份 | NextAuth、Google OAuth、教师与学生角色 |
+| 数据 | Prisma + PostgreSQL，记录班级、作业、题目、提交与评测 |
+| 服务 | Judge0 CE 执行代码，Groq 提供生成与辅助评分 |
 
-- Next.js 15 (App Router) with React 19 and TypeScript
-- Prisma 6 against PostgreSQL
-- NextAuth v5 with Google OAuth, JWT sessions, faculty/student roles
-- Judge0 CE for code execution
-- Groq LLM for test-case generation and scoring
-- Docker Compose for local dev (Postgres + app)
+## 本地开发
 
-## Running it
+需要 Node.js、npm 和 PostgreSQL。可使用仓库中的 Compose **仅启动数据库**：
 
-```
-git clone https://github.com/Tom-Teixeira/code-grader.git
+```bash
+git clone https://github.com/SamYoungGeek/code-grader.git
 cd code-grader
+docker compose up -d db
 npm install
-cp .env.example .env   # fill in Judge0, Groq, and Google OAuth keys
-npx prisma migrate dev
+cp .env.example .env
+```
+
+PowerShell 使用 `Copy-Item .env.example .env`。用 Compose 数据库时，宿主机端口为 `5173`；数据库名与本地开发凭据见 `docker-compose.yml`。按 `.env.example` 配置 `AUTH_SECRET`、Google OAuth、Judge0 与 Groq。Google OAuth 的本地回调为 `http://localhost:3000/api/auth/callback/google`。不要提交 `.env` 或真实密钥。
+
+```bash
+npx prisma db push
 npm run dev
 ```
 
-Alternatively, `docker-compose up --build` starts Postgres and the app together. The app runs on port 3000.
+用浏览器打开 `http://localhost:3000`。只对新建的本地开发库运行上述 `db push`。当前仓库未包含 Compose 应用服务引用的 Dockerfile，因此在宿主机运行 Web 应用。完整评测依赖以上服务接通；请用测试账号和自制题目。
 
-## Schema notes
+## 来源与范围
 
-The Prisma schema has 13 models covering users, classrooms, assignments, questions, test cases, submissions, and LLM evaluation results. Cascade deletes handle cleanup when a classroom or assignment is removed, and the submission flow uses a status enum (pending, running, passed, failed, timeout, error) rather than free-form strings.
-
-Judge0 jobs are capped at 2 seconds of CPU time and 128 MB of memory. LLM calls retry up to three times with exponential backoff and validate the response against a JSON schema before touching the database.
-
-## Contact
-
-21735749a@gmail.com
+本仓记录编程评测原型。现有实现来源见 [Tom-Teixeira/code-grader](https://github.com/Tom-Teixeira/code-grader)。不声明整个项目为独立原创或新增授权，不发布未经独立核验的延迟、吞吐或成功率。
